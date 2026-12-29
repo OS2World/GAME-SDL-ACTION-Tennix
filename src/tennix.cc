@@ -39,6 +39,7 @@
 #include "animation.h"
 
 #include "locations.h"
+#include "os2paths.h"
 
 SDL_Window *window;
 SDL_Surface *screen;
@@ -224,7 +225,7 @@ int main( int argc, char** argv) {
 
     input_devices = find_input_devices(&input_device_count);
 
-    current_game = gamestate_load(GAMESTATE_FILE);
+    current_game = gamestate_load(os2_data_file("tennix", GAMESTATE_FILE, GAMESTATE_FILE));
     if (current_game != NULL) {
         /* restore pointer to location */
         current_game->location = &(locations[current_game->current_location]);
@@ -725,7 +726,7 @@ int main( int argc, char** argv) {
     }
 
     if (current_game != NULL) {
-        if (gamestate_save(current_game, GAMESTATE_FILE) != 0) {
+        if (gamestate_save(current_game, os2_data_file("tennix", GAMESTATE_FILE, NULL)) != 0) {
             fprintf(stderr, "Warning: cannot save gamestate to %s\n", GAMESTATE_FILE);
         }
     }
