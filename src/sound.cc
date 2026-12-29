@@ -114,8 +114,8 @@ void init_sound(TennixArchive& tnxar) {
     char *d;
     Mix_Chunk* data;
 
-    if( Mix_OpenAudio( 44100, AUDIO_S16SYS, 2, 1024) < 0) {
-        fprintf( stderr, "Error initializing SDL_mixer: %s\n", Mix_GetError());
+    if( Mix_OpenAudio( 44100, SDL_AUDIO_S16, 2, 1024) < 0) {
+        fprintf( stderr, "Error initializing SDL_mixer: %s\n", SDL_GetError());
     }
 
     sounds = (Sound*)calloc(SOUND_MAX, sizeof(Sound));
@@ -135,7 +135,7 @@ void init_sound(TennixArchive& tnxar) {
     for( i=0; i<SOUND_MAX; i++) {
         if (tnxar.setItemFilename(samples[i]) != 0) {
             d = tnxar.getItemBytes();
-            data = Mix_LoadWAV_RW(SDL_RWFromMem(d, tnxar.getItemSize()), 0);
+            data = Mix_LoadWAV_RW(SDL_IOFromMem(d, tnxar.getItemSize()), 0);
             free(d);
         } else {
             fprintf(stderr, "Cannot find %s\n", samples[i]);

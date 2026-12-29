@@ -30,7 +30,7 @@
 #include "input.h"
 
 #ifdef HAVE_SDL_NET
-#include <SDL_net.h>
+#include "sdlnet_compat.h"
 #endif
 
 /* Vanity ports "STNX" and "MTNX" */

@@ -98,7 +98,7 @@ void animation_state_run(AnimationState* state, int interruptible)
     while (animation_state_update(state)) {
         if (interruptible) {
             while (SDL_PollEvent(&e)) {
-                if (e.type == SDL_KEYDOWN || e.type == SDL_QUIT) {
+                if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_QUIT) {
                     return;
                 }
             }
@@ -245,7 +245,7 @@ void animation_part_display(AnimationPart* part, AnimationState* state)
     }
 
     if (part->effects & ANIMATION_ZOOM_2X) {
-        SDL_FreeSurface(surface);
+        SDL_DestroySurface(surface);
     }
 }
 
@@ -253,7 +253,7 @@ void animation_part_free(AnimationPart* part)
 {
     /* free surface if necessary */
     if (part->free_surface) {
-        SDL_FreeSurface(part->surface);
+        SDL_DestroySurface(part->surface);
     }
 
     free(part);

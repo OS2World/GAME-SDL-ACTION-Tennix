@@ -26,7 +26,7 @@
 
 #include "archive.h"
 
-#include "SDL_mixer.h"
+#include "sdl3_mixer_compat.h"
 
 #define FADE_OUT_MS 500
 #define FADE_IN_MS 3000

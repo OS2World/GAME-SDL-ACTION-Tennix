@@ -44,7 +44,7 @@ void init_input(TennixArchive& tnxar)
 {
     int n, x;
 
-    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_SetJoystickEventsEnabled(true);
 
     /* keyboard presets */
     devices[devices_count].type = INPUT_TYPE_KEYBOARD;
@@ -83,9 +83,9 @@ void init_input(TennixArchive& tnxar)
 
     /* mouse */
     devices[devices_count].type = INPUT_TYPE_MOUSE;
-    devices[devices_count].input_keys[INPUT_KEY_HIT]= SDL_BUTTON(1);
-    devices[devices_count].input_keys[INPUT_KEY_TOPSPIN] = SDL_BUTTON(2);
-    devices[devices_count].input_keys[INPUT_KEY_SMASH] = SDL_BUTTON(3);
+    devices[devices_count].input_keys[INPUT_KEY_HIT]= SDL_BUTTON_MASK(1);
+    devices[devices_count].input_keys[INPUT_KEY_TOPSPIN] = SDL_BUTTON_MASK(2);
+    devices[devices_count].input_keys[INPUT_KEY_SMASH] = SDL_BUTTON_MASK(3);
     devices[devices_count].icon = GR_INPUT_MOUSE;
     strcpy(devices[devices_count].name, "Mouse");
     devices_count++;
@@ -97,11 +97,11 @@ void init_input(TennixArchive& tnxar)
     devices_count++;
 
     /* joysticks */
-    n = SDL_NumJoysticks();
+    SDL_JoystickID *ids = SDL_GetJoysticks(&n);
     for (x=0; x<n && devices_count<MAX_INPUT_DEVICES; x++) {
-        strcpy(devices[devices_count].name, SDL_JoystickNameForIndex(x));
+        SDL_strlcpy(devices[devices_count].name, SDL_GetJoystickNameForID(ids[x]) ? SDL_GetJoystickNameForID(ids[x]) : "Joystick", sizeof(devices[devices_count].name));
         devices[devices_count].type = INPUT_TYPE_JOYSTICK;
-        devices[devices_count].joystick = SDL_JoystickOpen(x);
+        devices[devices_count].joystick = SDL_OpenJoystick(ids[x]);
         devices[devices_count].x_axis = 0;
         devices[devices_count].y_axis = 0;
         devices[devices_count].input_keys[INPUT_KEY_HIT]= 0;
@@ -110,6 +110,8 @@ void init_input(TennixArchive& tnxar)
         devices[devices_count].icon = GR_INPUT_GAMEPAD;
         devices_count++;
     }
+
+    SDL_free(ids);
 
 #ifdef HAVE_PYTHON
     /* This will init Python and load all available bots */
@@ -121,11 +123,11 @@ void init_input(TennixArchive& tnxar)
 void uninit_input()
 {
     int i;
-    SDL_JoystickEventState(SDL_IGNORE);
+    SDL_SetJoystickEventsEnabled(false);
 
     for (i=0; i<devices_count; i++) {
         if (devices[i].type == INPUT_TYPE_JOYSTICK) {
-            SDL_JoystickClose(devices[i].joystick);
+            SDL_CloseJoystick(devices[i].joystick);
 #ifdef HAVE_PYTHON
         } else if (devices[i].type == INPUT_TYPE_AI_PYTHON) {
             tennixpy_unregister_bot(&(devices[i]));
@@ -199,7 +201,7 @@ const char* input_device_get_name(InputDevice* d)
 }
 
 float input_device_get_axis(InputDevice* d, unsigned const char axis) {
-    const Uint8 *keystate;
+    const bool *keystate;
     //Uint8 mb;
     Uint8 net_value;
     float result = 0.0;
@@ -215,9 +217,9 @@ float input_device_get_axis(InputDevice* d, unsigned const char axis) {
         }
     } else if (d->type == INPUT_TYPE_JOYSTICK) {
         if (axis == INPUT_AXIS_X) {
-            result = JOYSTICK_PERCENTIZE(SDL_JoystickGetAxis(d->joystick, d->x_axis*2));
+            result = JOYSTICK_PERCENTIZE(SDL_GetJoystickAxis(d->joystick, d->x_axis*2));
         } else {
-            result = JOYSTICK_PERCENTIZE(SDL_JoystickGetAxis(d->joystick, 1+d->y_axis*2));
+            result = JOYSTICK_PERCENTIZE(SDL_GetJoystickAxis(d->joystick, 1+d->y_axis*2));
         }
     } else if (d->type == INPUT_TYPE_MOUSE) {
         //mb = SDL_GetMouseState(&d->mx, &d->my);
@@ -271,7 +273,7 @@ char input_device_get_key(InputDevice* d, unsigned const char key) {
     if (d->type == INPUT_TYPE_KEYBOARD) {
         result = SDL_GetKeyboardState(NULL)[d->input_keys[key]];
     } else if (d->type == INPUT_TYPE_JOYSTICK) {
-        result = SDL_JoystickGetButton(d->joystick, d->input_keys[key]);
+        result = SDL_GetJoystickButton(d->joystick, d->input_keys[key]);
     } else if (d->type == INPUT_TYPE_MOUSE) {
         mb = SDL_GetMouseState(NULL, NULL);
         result = (mb & d->input_keys[key]) != 0;

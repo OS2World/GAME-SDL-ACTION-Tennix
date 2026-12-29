@@ -1,3 +1,15 @@
+# Tennix for ArcaOS and OS/2 (SDL3)
+
+A simple 2D tennis game for one or two players, against the computer or on one keyboard.
+
+* Original: https://icculus.org/tennix/ by Thomas Perl
+* Licence: GPL-2.0-or-later
+* **Alt+Enter** switches between full screen and window, **Ctrl+X** quits.
+* Build on ArcaOS with `compile.cmd`; it needs the SDL3 tree in `LIBs/LIB-SDL3` next to this repository.
+* Tried only in an ArcaOS virtual machine; SDL3 for OS/2 is still an alpha port.
+
+---
+
 
 
 

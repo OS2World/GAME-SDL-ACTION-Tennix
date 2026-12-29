@@ -389,7 +389,7 @@ void step(GameState* s) {
 }
 
 bool handle_input(GameState* s, TennixNet* c) {
-    const Uint8* keys = NULL;
+    const bool * keys = NULL;
     int p;
 
     SDL_PumpEvents();

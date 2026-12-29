@@ -27,8 +27,8 @@
 #include "archive.h"
 #include "tennix.h"
 
-#include "SDL_image.h"
-#include "SDL_ttf.h"
+#include <SDL3_image/SDL_image.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include "SDL2_rotozoom.h"
 
 #define RECT_UPDATE_CACHE 150
@@ -37,10 +37,10 @@
 #define BUTTON_HIGHLIGHT 0.4
 #define BUTTON_BORDER 2
 
-#define GET_PIXEL_DATA(surface,x,y) (*((Uint32*)((char*)surface->pixels + x * surface->format->BytesPerPixel + y * surface->pitch)))
+#define GET_PIXEL_DATA(surface,x,y) (*((Uint32*)((char*)surface->pixels + x * SDL_BYTESPERPIXEL(surface->format) + y * surface->pitch)))
 
-#define GET_PIXEL_RGB(surface,x,y,r,g,b) (SDL_GetRGB( GET_PIXEL_DATA(surface,x,y), surface->format, r, g, b))
-#define SET_PIXEL_RGB(surface,x,y,r,g,b) (GET_PIXEL_DATA(surface,x,y)=SDL_MapRGB(surface->format, r, g, b))
+#define GET_PIXEL_RGB(surface,x,y,r,g,b) (SDL_GetRGB( GET_PIXEL_DATA(surface,x,y), SDL_GetPixelFormatDetails(surface->format), SDL_GetSurfacePalette(surface), r, g, b))
+#define SET_PIXEL_RGB(surface,x,y,r,g,b) (GET_PIXEL_DATA(surface,x,y)=SDL_MapSurfaceRGB(surface, r, g, b))
 
 struct _FreeListItem {
     const char* data;
@@ -134,6 +134,10 @@ int get_image_height(image_id);
 int get_sprite_width(image_id, int);
 void show_sprite(image_id, int, int, int, int, int);
 #define show_image(id, x_offset, y_offset, opacity) show_sprite(id, 0, 1, x_offset, y_offset, opacity)
+/* OS/2: the game draws into "screen"; this scales it into the window */
+void present_screen(void);
+void window_to_screen(float *x, float *y);
+
 void show_image_rotozoom(image_id id, int x, int y, float rotate, float zoom);
 void line_horiz( int y, Uint8 r, Uint8 g, Uint8 b);
 void line_vert( int x, Uint8 r, Uint8 g, Uint8 b);

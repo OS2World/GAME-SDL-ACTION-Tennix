@@ -35,10 +35,14 @@
 
 #include <sys/param.h>
 
-#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
 
 #ifdef HAVE_SDL_NET
-#include <SDL_net.h>
+#include "sdlnet_compat.h"
 #endif
 
 typedef struct {

@@ -21,6 +21,7 @@
  *
  **/
 
+#include "sdl3_window_compat.h"
 #include <stdio.h>
 #include <time.h>
 #include <libgen.h>
@@ -48,7 +49,7 @@ int main( int argc, char** argv) {
     Uint32 ticks;
     int mx, my;
     unsigned int worldmap_xpos, worldmap_ypos;
-    const Uint8 *keys;
+    const bool *keys;
     Uint8 mb;
     SDL_Event e;
     int sdl_flags = 0;
@@ -194,15 +195,12 @@ int main( int argc, char** argv) {
         exit( 1);
     }
 
-    window = SDL_CreateWindow("Tennix Classic Championship Tour 2011",
-            SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-            WIDTH, HEIGHT,
-            sdl_flags);
+    window = CompatCreateWindow("Tennix Classic Championship Tour 2011", WIDTH, HEIGHT, 0, sdl_flags);
 
     // Obtain the initial window surface
-    screen = SDL_GetWindowSurface(window);
+    screen = SDL_CreateSurface(WIDTH, HEIGHT, SDL_PIXELFORMAT_XRGB8888);
 
-    SDL_ShowCursor( SDL_DISABLE);
+    SDL_HideCursor();
 
     tnxar = new TennixArchive(ARCHIVE_FILE, ARCHIVE_FILE_INSTALLED);
     init_graphics(*tnxar);
@@ -522,13 +520,13 @@ int main( int argc, char** argv) {
         }
 
         SDL_PollEvent( &e);
-        if( e.type == SDL_QUIT) {
+        if( e.type == SDL_EVENT_QUIT) {
             state = MENU_STATE_SLIDE_TO_QUIT;
             /*break;*/
         }
 
         keys = SDL_GetKeyboardState(NULL);
-        mb = SDL_GetMouseState( &mx, &my);
+        { float fx, fy; mb = SDL_GetMouseState(&fx, &fy); window_to_screen(&fx, &fy); mx = (int)fx; my = (int)fy; }
 
         btn_hovering_old = btn_hovering;
         if (state == MENU_STATE_MAINMENU) {
@@ -595,11 +593,11 @@ int main( int argc, char** argv) {
         /*rectangle(mx-1, my-1, 2, 2, 255, 255, 255);*/
 
         /* Store the screen, because we are fading after this screen update */
-        /*if (!(mb & SDL_BUTTON(SDL_BUTTON_LEFT)) && btn_hovering != MENU_NONE && mouse_pressed == true) store_screen();*/
+        /*if (!(mb & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) && btn_hovering != MENU_NONE && mouse_pressed == true) store_screen();*/
 
         updatescr();
 
-        if( mb & SDL_BUTTON(SDL_BUTTON_LEFT)) {
+        if( mb & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) {
             if (!mouse_pressed) {
                 play_sample(SOUND_MOUSEOVER);
             }

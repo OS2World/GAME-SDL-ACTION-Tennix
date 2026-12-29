@@ -6,3 +6,12 @@
 /tennix
 /tennix.tnx
 /tnxar
+tennix.tnx
+*.obj
+*.o
+*.exe
+*.map
+*.dll
+*.log
+/dist/
+/run_test.cmd

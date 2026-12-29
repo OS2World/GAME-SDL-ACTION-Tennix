@@ -21,6 +21,7 @@
  *
  **/
 
+#include "sdl3_surface_compat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -110,11 +111,11 @@ void init_graphics(TennixArchive& tnxar) {
     char *d;
     SDL_Surface* data;
     SDL_Surface* tmp;
-    struct SDL_RWops* rw;
+    struct SDL_IOStream* rw;
     const char* font_data = NULL;
 
-    if (TTF_Init() == -1) {
-        fprintf(stderr, "Cannot init TTF: %s\n", TTF_GetError());
+    if (!TTF_Init()) {
+        fprintf(stderr, "Cannot init TTF: %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
 
@@ -126,8 +127,8 @@ void init_graphics(TennixArchive& tnxar) {
     images = (Image*)calloc( GR_COUNT, sizeof( Image));
     fonts = (Font*)calloc(FONT_COUNT, sizeof(Font));
 
-    buffer = SDL_CreateRGBSurface(0, WIDTH, HEIGHT, 32, 0, 0, 0, 0);
-    background = SDL_CreateRGBSurface(0, WIDTH, HEIGHT, 32, 0, 0, 0, 0);
+    buffer = CompatCreateRGBSurface(0, WIDTH, HEIGHT, 32, 0, 0, 0, 0);
+    background = CompatCreateRGBSurface(0, WIDTH, HEIGHT, 32, 0, 0, 0, 0);
 
     if( buffer == NULL) {
         fprintf( stderr, "Cannot create buffer surface: %s\n", SDL_GetError());
@@ -143,10 +144,10 @@ void init_graphics(TennixArchive& tnxar) {
             freelist_append(font_freelist, font_data);
         }
         tnx_assert(font_data != NULL);
-        rw = SDL_RWFromMem((void*)font_data, tnxar.getItemSize());
-        fonts[i].data = TTF_OpenFontRW(rw, 1, font_desc[i].size);
+        rw = SDL_IOFromMem((void*)font_data, tnxar.getItemSize());
+        fonts[i].data = TTF_OpenFontIO(rw, true, font_desc[i].size);
         if (fonts[i].data == NULL) {
-            fprintf(stderr, "TTF error: %s\n", TTF_GetError());
+            fprintf(stderr, "TTF error: %s\n", SDL_GetError());
             tnx_assert(fonts[i].data != NULL);
         }
         TTF_SetFontStyle(fonts[i].data, font_desc[i].style);
@@ -159,7 +160,7 @@ void init_graphics(TennixArchive& tnxar) {
     for( i=0; i<GR_COUNT; i++) {
         if (tnxar.setItemFilename(graphics[i]) != 0 ) {
             d = tnxar.getItemBytes();
-            tmp = IMG_Load_RW(SDL_RWFromMem(d, tnxar.getItemSize()), 1);
+            tmp = IMG_Load_IO(SDL_IOFromMem(d, tnxar.getItemSize()), 1);
             free(d);
         } else {
             fprintf(stderr, "Cannot find file: %s\n", graphics[i]);
@@ -171,8 +172,8 @@ void init_graphics(TennixArchive& tnxar) {
         }
 
         /* Convert to RGBA in the display format */
-        data = SDL_ConvertSurfaceFormat(tmp, SDL_PIXELFORMAT_RGBA8888, 0);
-        SDL_FreeSurface(tmp);
+        data = SDL_ConvertSurface(tmp, SDL_PIXELFORMAT_RGBA8888);
+        SDL_DestroySurface(tmp);
 
         if( !data) {
             fprintf( stderr, "Error: %s\n", SDL_GetError());
@@ -190,15 +191,15 @@ void uninit_graphics() {
     int i;
 
     for( i=0; i<GR_COUNT; i++) {
-        SDL_FreeSurface( images[i].data);
+        SDL_DestroySurface( images[i].data);
     }
 
     if( buffer != NULL) {
-        SDL_FreeSurface( buffer);
+        SDL_DestroySurface( buffer);
     }
 
     if (background != NULL) {
-        SDL_FreeSurface(background);
+        SDL_DestroySurface(background);
     }
 
     free(rect_update_cache);
@@ -280,6 +281,45 @@ void show_sprite( image_id id, int pos, int items, int x_offset,
     blit_surface(images[id].data, x_offset, y_offset, pos, items);
 }
 
+static void picture_rect(SDL_Surface *ws, SDL_Rect *r)
+{
+    if (ws->w * HEIGHT <= ws->h * WIDTH) {
+        r->w = ws->w; r->h = ws->w * HEIGHT / WIDTH;
+    } else {
+        r->h = ws->h; r->w = ws->h * WIDTH / HEIGHT;
+    }
+    r->x = (ws->w - r->w) / 2;
+    r->y = (ws->h - r->h) / 2;
+}
+
+void present_screen(void)
+{
+    SDL_Surface *ws = SDL_GetWindowSurface(window);
+    SDL_Rect r;
+
+    if (!ws)
+        return;
+    picture_rect(ws, &r);
+    if (r.x || r.y)
+        SDL_FillSurfaceRect(ws, NULL, 0);
+    SDL_BlitSurfaceScaled(screen, NULL, ws, &r, SDL_SCALEMODE_NEAREST);
+    SDL_UpdateWindowSurface(window);
+}
+
+void window_to_screen(float *x, float *y)
+{
+    SDL_Surface *ws = SDL_GetWindowSurface(window);
+    SDL_Rect r;
+
+    if (!ws)
+        return;
+    picture_rect(ws, &r);
+    if (r.w > 0 && r.h > 0) {
+        *x = (*x - r.x) * WIDTH / r.w;
+        *y = (*y - r.y) * HEIGHT / r.h;
+    }
+}
+
 void show_image_rotozoom(image_id id, int x, int y, float rotate, float zoom)
 {
     SDL_Surface* tmp;
@@ -298,7 +338,7 @@ void show_image_rotozoom(image_id id, int x, int y, float rotate, float zoom)
 
     SDL_BlitSurface(tmp, &src, screen, &dst);
     update_rect2(dst);
-    SDL_FreeSurface(tmp);
+    SDL_DestroySurface(tmp);
 }
 
 void fill_image_offset( image_id id, int x, int y, int w, int h, int offset_x, int offset_y) {
@@ -357,14 +397,14 @@ void rectangle( int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b) {
         return;
     }
 
-    color = SDL_MapRGB(screen->format, r, g, b);
+    color = SDL_MapSurfaceRGB(screen, r, g, b);
 
     rect.x = x;
     rect.y = y;
     rect.w = w;
     rect.h = h;
 
-    SDL_FillRect( screen, &rect, color);
+    SDL_FillSurfaceRect( screen, &rect, color);
     update_rect(x, y, w, h);
 }
 
@@ -378,9 +418,9 @@ void rectangle_alpha(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, Uint
         return;
     }
 
-    color = SDL_MapRGB(screen->format, r, g, b);
+    color = SDL_MapSurfaceRGB(screen, r, g, b);
 
-    buf = SDL_CreateRGBSurface(0, w, h, 32, 0, 0, 0, 0);
+    buf = CompatCreateRGBSurface(0, w, h, 32, 0, 0, 0, 0);
 
     rect.x = rect.y = 0;
     rect2.x = x;
@@ -388,13 +428,13 @@ void rectangle_alpha(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, Uint
     rect.w = rect2.w = w;
     rect.h = rect2.h = h;
 
-    SDL_FillRect(buf, &rect, color);
+    SDL_FillSurfaceRect(buf, &rect, color);
     SDL_SetSurfaceAlphaMod(buf, opacity);
     SDL_SetSurfaceBlendMode(buf, SDL_BLENDMODE_BLEND);
     SDL_BlitSurface(buf, &rect, screen, &rect2);
     update_rect(x, y, w, h);
 
-    SDL_FreeSurface(buf);
+    SDL_DestroySurface(buf);
 }
 
 void draw_button( int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, char pressed) {
@@ -431,7 +471,7 @@ void clear_screen()
     rect.w = WIDTH;
     rect.h = HEIGHT;
 
-    SDL_FillRect(screen, &rect, SDL_MapRGB(screen->format, 0, 0, 0));
+    SDL_FillSurfaceRect(screen, &rect, SDL_MapSurfaceRGB(screen, 0, 0, 0));
 }
 
 void store_screen()
@@ -520,7 +560,6 @@ void update_rect(Sint32 x, Sint32 y, Sint32 w, Sint32 h)
 void updatescr()
 {
     // Update screen here, so that fullscreen toggle works
-    screen = SDL_GetWindowSurface(window);
 
     Uint32 ticks = SDL_GetTicks();
     SDL_Rect *r_current = NULL, *end_current = NULL;
@@ -534,9 +573,9 @@ void updatescr()
         SDL_SetSurfaceAlphaMod(buffer, 255-255*(ticks-fading_start)/FADE_DURATION);
         SDL_SetSurfaceBlendMode(buffer, SDL_BLENDMODE_BLEND);
         SDL_BlitSurface(buffer, NULL, screen, NULL);
-        SDL_UpdateWindowSurface(window);
+        present_screen();
     } else if (fading_last_time && !fading_now) {
-        SDL_UpdateWindowSurface(window);
+        present_screen();
     } else {
         if (rect_update_old_count == rect_update_cache_current) {
             /* Merge rects into one single rect list */
@@ -554,10 +593,10 @@ void updatescr()
                 r_current++;
                 r_old++;
             }
-            SDL_UpdateWindowSurfaceRects(window, rect_update_old, rect_update_old_count);
+            present_screen();
         } else {
-            SDL_UpdateWindowSurfaceRects(window, rect_update_old, rect_update_old_count);
-            SDL_UpdateWindowSurfaceRects(window, rect_update_cache, rect_update_cache_current);
+            present_screen();
+            present_screen();
         }
     }
 
@@ -582,7 +621,7 @@ SDL_Surface* font_render_surface(font_id id, const char* text, Uint8 r,
 
     tnx_assert(id < FONT_COUNT);
 
-    result = TTF_RenderText_Blended(fonts[id].data, text, color);
+    result = TTF_RenderText_Blended(fonts[id].data, text, 0, color);
 
     tnx_assert(result != NULL);
 
@@ -615,7 +654,7 @@ void font_draw_string_color(font_id id, const char* s, int x_offset, int y_offse
 
     text = font_render_surface(id, s, r, g, b);
     blit_surface_simple(text, x_offset, y_offset);
-    SDL_FreeSurface(text);
+    SDL_DestroySurface(text);
 }
 
 int font_get_string_width(font_id id, const char* s) {
@@ -623,7 +662,7 @@ int font_get_string_width(font_id id, const char* s) {
 
     tnx_assert(id < FONT_COUNT);
 
-    if (TTF_SizeText(fonts[id].data, s, &w, &h) != 0) {
+    if (!TTF_GetStringSize(fonts[id].data, s, 0, &w, &h)) {
         return 0;
     }
 
@@ -632,7 +671,7 @@ int font_get_string_width(font_id id, const char* s) {
 
 int font_get_height(font_id id) {
     tnx_assert(id < FONT_COUNT);
-    return TTF_FontHeight(fonts[id].data);
+    return TTF_GetFontHeight(fonts[id].data);
 }
 
 void draw_line_faded( int x1, int y1, int x2, int y2, int r, int g, int b, int r2, int g2, int b2) {
